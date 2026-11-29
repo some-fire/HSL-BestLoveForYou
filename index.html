@@ -103,3 +103,155 @@
     if (r < 0.35) r = 0.35;
     var light = 52 + 32 * t;
     ctx.fillStyle = 'hsla(' + this.hue + ',100%,' + light + '%,' + a + ')';
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, r, 0, TAU);
+    ctx.fill();
+  };
+
+  /* ---------- 上升的烟花弹 ---------- */
+  function Rocket(x, y, tx, ty, hue) {
+    this.x = x; this.y = y;
+    this.px = x; this.py = y;
+    var frames = Math.round(rand(48, 74));
+    this.vx = (tx - x) / frames;
+    this.vy = (ty - y) / frames;
+    this.life = frames;
+    this.hue = hue;
+  }
+
+  Rocket.prototype.update = function () {
+    this.px = this.x;
+    this.py = this.y;
+    this.x += this.vx;
+    this.y += this.vy;
+    this.life--;
+
+    // 尾焰火星
+    if (Math.random() < 0.75 && particles.length < MAX_PARTICLES) {
+      particles.push(new Particle(
+        this.x + rand(-1, 1), this.y + rand(-1, 1),
+        rand(-0.35, 0.35), rand(-0.1, 0.6),
+        this.hue + rand(-15, 15),
+        { life: rand(10, 24), size: rand(0.7, 1.5), gravity: 0.012 }
+      ));
+    }
+  };
+
+  Rocket.prototype.draw = function () {
+    ctx.strokeStyle = 'hsla(' + this.hue + ',100%,82%,0.95)';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(this.px, this.py);
+    ctx.lineTo(this.x, this.y);
+    ctx.stroke();
+  };
+
+  /* ---------- 爆炸 ---------- */
+  function explode(x, y, hue) {
+    var count = Math.floor(rand(70, 130));
+    var ring = Math.random() < 0.4;   // 40% 概率是环形
+    var i, angle, speed;
+
+    for (i = 0; i < count; i++) {
+      if (ring) {
+        angle = (i / count) * TAU + rand(-0.05, 0.05);
+        speed = rand(4.2, 6.2);
+      } else {
+        angle = Math.random() * TAU;
+        speed = Math.sqrt(Math.random()) * 6.8 + 0.5;
+      }
+      particles.push(new Particle(
+        x, y,
+        Math.cos(angle) * speed,
+        Math.sin(angle) * speed,
+        hue + rand(-35, 35),
+        {
+          life: rand(40, 110),
+          size: rand(0.9, 2.5),
+          twinkle: Math.random() < 0.45
+        }
+      ));
+    }
+
+    // 中心闪光
+    particles.push(new Particle(x, y, 0, 0, hue, {
+      life: 14, size: 24, gravity: 0, friction: 1
+    }));
+  }
+
+  /* ---------- 发射一枚 ---------- */
+  function launch(x, ty, hue) {
+    var sx = (x == null) ? rand(W * 0.08, W * 0.92) : x;
+    var targetY = (ty == null) ? rand(H * 0.06, H * 0.5) : ty;
+    var tx = sx + rand(-W * 0.07, W * 0.07);
+    rockets.push(new Rocket(sx, H + 8, tx, targetY,
+      (hue == null) ? rand(0, 360) : hue));
+  }
+
+  /* ---------- 主循环 ---------- */
+  var lastLaunch = 0;
+  var nextGap = 300;
+
+  function loop(now) {
+    requestAnimationFrame(loop);
+
+    // 1. 半透明黑覆盖 —— 形成拖尾
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. 之后全部用叠加发光模式绘制
+    ctx.globalCompositeOperation = 'lighter';
+
+    // 3. 自动持续发射
+    if (now - lastLaunch > nextGap) {
+      lastLaunch = now;
+      nextGap = rand(380, 1200);
+      launch();
+      if (Math.random() < 0.3) {              // 偶尔连发两朵
+        setTimeout(function () { launch(); }, rand(90, 260));
+      }
+    }
+
+    // 4. 更新烟花弹
+    for (var i = rockets.length - 1; i >= 0; i--) {
+      var r = rockets[i];
+      r.update();
+      r.draw();
+      if (r.life <= 0) {
+        explode(r.x, r.y, r.hue);
+        rockets.splice(i, 1);
+      }
+    }
+
+    // 5. 更新粒子
+    for (var j = particles.length - 1; j >= 0; j--) {
+      var p = particles[j];
+      p.update();
+      p.draw();
+      if (p.life <= 0 || p.y > H + 120 || p.x < -150 || p.x > W + 150) {
+        particles.splice(j, 1);
+      }
+    }
+  }
+
+  requestAnimationFrame(loop);
+
+  /* ---------- 交互：点击放烟花 ---------- */
+  canvas.addEventListener('pointerdown', function (e) {
+    explode(e.clientX, e.clientY, rand(0, 360));
+  });
+
+  /* ---------- 开场 + 提示淡出 ---------- */
+  launch(W * 0.3, H * 0.25, rand(0, 360));
+  launch(W * 0.7, H * 0.20, rand(0, 360));
+
+  setTimeout(function () {
+    var h = document.getElementById('hint');
+    if (h) h.style.opacity = '0';
+  }, 5000);
+})();
+</script>
+</body>
+</html>
