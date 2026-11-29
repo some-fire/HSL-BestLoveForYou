@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>✨ 烟花绽放</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #000;
+  }
+  #sky {
+    display: block;
+    cursor: crosshair;
+  }
+  #hint {
+    position: fixed;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    color: rgba(255, 255, 255, .35);
+    font: 13px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    letter-spacing: 2px;
+    pointer-events: none;
+    user-select: none;
+    opacity: 1;
+    transition: opacity 1.2s ease;
+  }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div id="hint">点击屏幕任意位置，放一朵烟花</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var canvas = document.getElementById('sky');
+  var ctx = canvas.getContext('2d');
+  var W = 0, H = 0;
+
+  /* ---------- 自适应尺寸（含高清屏适配） ---------- */
+  function resize() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.floor(W * dpr);
+    canvas.height = Math.floor(H * dpr);
+    canvas.style.width = W + 'px';
+    canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  /* ---------- 常量与工具 ---------- */
+  var TAU = Math.PI * 2;
+  var GRAVITY = 0.055;   // 重力
+  var AIR = 0.986;       // 空气阻力
+  var MAX_PARTICLES = 2800;
+
+  function rand(min, max) { return min + Math.random() * (max - min); }
+
+  var particles = [];
+  var rockets = [];
+
+  /* ---------- 粒子 ---------- */
+  function Particle(x, y, vx, vy, hue, opt) {
+    opt = opt || {};
+    this.x = x; this.y = y;
+    this.vx = vx; this.vy = vy;
+    this.hue = hue;
+    this.life = opt.life == null ? rand(45, 100) : opt.life;
+    this.maxLife = this.life;
+    this.size = opt.size == null ? rand(1, 2.4) : opt.size;
+    this.gravity = opt.gravity == null ? GRAVITY : opt.gravity;
+    this.friction = opt.friction == null ? AIR : opt.friction;
+    this.twinkle = !!opt.twinkle;
+  }
+
+  Particle.prototype.update = function () {
+    this.vx *= this.friction;
+    this.vy = this.vy * this.friction + this.gravity;
+    this.x += this.vx;
+    this.y += this.vy;
+    this.life--;
+  };
+
+  Particle.prototype.draw = function () {
+    var t = this.life / this.maxLife;
+    if (t < 0) t = 0;
+    var a = t;
+    if (this.twinkle && t < 0.7) a *= rand(0.15, 1);   // 闪烁
+    var r = this.size * (0.35 + 0.65 * t);
+    if (r < 0.35) r = 0.35;
+    var light = 52 + 32 * t;
+    ctx.fillStyle = 'hsla(' + this.hue + ',100%,' + light + '%,' + a + ')';
